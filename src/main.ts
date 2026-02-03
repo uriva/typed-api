@@ -69,26 +69,30 @@ export const apiHandler = async <
 >(
   def: Def,
   impl: ApiImplementation<User, Def>,
-  req: Def[Key] extends { authRequired: true } ? {
-      endpoint: Key;
-      token: string;
-      payload: unknown;
-    }
-    : { endpoint: Key; payload: unknown },
+  req: unknown,
 ): Promise<z.infer<Def[Key]["output"]>> => {
+  if (
+    typeof req !== "object" || req === null || !("endpoint" in req) ||
+    typeof req.endpoint !== "string"
+  ) {
+    throw new Error("Invalid request");
+  }
   const endpointDef = def[req.endpoint];
   if (!endpointDef) {
     throw new Error(`${String(req.endpoint)} is not a valid endpoint`);
   }
-  // Validate input
-  const parsed = endpointDef.input.safeParse(req.payload);
+  const parsed = endpointDef.input.safeParse(
+    "payload" in req ? req.payload : {},
+  );
   if (!parsed.success) {
     throw new Error("Invalid input: " + parsed.error.message);
   }
-  const data =
-    (parsed as { success: true; data: z.infer<Def[Key]["input"]> }).data;
+  const data = parsed.data as z.infer<Def[Key]["input"]>;
   if (endpointDef.authRequired) {
     if (!("token" in req)) throw new Error("Token required");
+    if (typeof req.token !== "string") {
+      throw new Error("Token should be a string.");
+    }
     const user = await impl.authenticate(req.token);
     return (impl.handlers[req.endpoint] as AuthenticatedHandler<
       User,

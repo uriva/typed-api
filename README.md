@@ -24,7 +24,7 @@ between client and server.
 ### 1. Define your API contract (this file is shared by client & server)
 
 ```ts
-import { z, type ZodTypeAny } from "zod";
+import { z, type ZodTypeAny } from "zod/v4";
 import { endpoint } from "./src/main.ts";
 
 export const api = {
