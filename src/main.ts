@@ -72,15 +72,14 @@ export const apiHandler = async <
   req: Def[Key] extends { authRequired: true } ? {
       endpoint: Key;
       token: string;
-      payload: z.infer<Def[Key]["input"]>;
+      payload: unknown;
     }
-    : {
-      endpoint: Key;
-      payload: z.infer<Def[Key]["input"]>;
-    },
+    : { endpoint: Key; payload: unknown },
 ): Promise<z.infer<Def[Key]["output"]>> => {
   const endpointDef = def[req.endpoint];
-  if (!endpointDef) throw new Error("No endpoint found");
+  if (!endpointDef) {
+    throw new Error(`${String(req.endpoint)} is not a valid endpoint`);
+  }
   // Validate input
   const parsed = endpointDef.input.safeParse(req.payload);
   if (!parsed.success) {
