@@ -1,5 +1,12 @@
 import type { z } from "zod/v4";
 
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ValidationError";
+  }
+}
+
 export const endpoint = <TInput, TOutput, TAuth extends boolean>(def: {
   input: TInput;
   output: TOutput;
@@ -75,23 +82,23 @@ export const apiHandler = async <
     typeof req !== "object" || req === null || !("endpoint" in req) ||
     typeof req.endpoint !== "string"
   ) {
-    throw new Error("Invalid request");
+    throw new ValidationError("Invalid request");
   }
   const endpointDef = def[req.endpoint];
   if (!endpointDef) {
-    throw new Error(`${String(req.endpoint)} is not a valid endpoint`);
+    throw new ValidationError(`${String(req.endpoint)} is not a valid endpoint`);
   }
   const parsed = endpointDef.input.safeParse(
     "payload" in req ? req.payload : {},
   );
   if (!parsed.success) {
-    throw new Error("Invalid input: " + parsed.error.message);
+    throw new ValidationError("Invalid input: " + parsed.error.message);
   }
   const data = parsed.data as z.infer<Def[Key]["input"]>;
   if (endpointDef.authRequired) {
-    if (!("token" in req)) throw new Error("Token required");
+    if (!("token" in req)) throw new ValidationError("Token required");
     if (typeof req.token !== "string") {
-      throw new Error("Token should be a string.");
+      throw new ValidationError("Token should be a string.");
     }
     const user = await impl.authenticate(req.token);
     return (impl.handlers[req.endpoint] as AuthenticatedHandler<

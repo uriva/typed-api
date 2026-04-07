@@ -5,6 +5,7 @@ import {
   apiHandler,
   type ApiImplementation,
   endpoint,
+  ValidationError,
 } from "./main.ts";
 
 type User = { id: string };
@@ -106,5 +107,54 @@ Deno.test("apiClient works for authenticated and public endpoints", async () => 
     },
     Error,
     "Invalid token",
+  );
+});
+
+Deno.test("throws ValidationError for invalid request shape", async () => {
+  await assertRejects(
+    async () => {
+      await apiHandler(api, implementation, "not an object");
+    },
+    ValidationError,
+    "Invalid request",
+  );
+});
+
+Deno.test("throws ValidationError for unknown endpoint", async () => {
+  await assertRejects(
+    async () => {
+      await apiHandler(api, implementation, {
+        endpoint: "nonexistent",
+        payload: {},
+      });
+    },
+    ValidationError,
+    "is not a valid endpoint",
+  );
+});
+
+Deno.test("throws ValidationError for invalid input payload", async () => {
+  await assertRejects(
+    async () => {
+      await apiHandler(api, implementation, {
+        endpoint: "publicEndpoint",
+        payload: { msg: 123 },
+      });
+    },
+    ValidationError,
+    "Invalid input",
+  );
+});
+
+Deno.test("throws ValidationError when token missing on auth endpoint", async () => {
+  await assertRejects(
+    async () => {
+      await apiHandler(api, implementation, {
+        endpoint: "authEndpoint",
+        payload: { msg: "hello" },
+      });
+    },
+    ValidationError,
+    "Token required",
   );
 });
