@@ -86,7 +86,9 @@ export const apiHandler = async <
   }
   const endpointDef = def[req.endpoint];
   if (!endpointDef) {
-    throw new ValidationError(`${String(req.endpoint)} is not a valid endpoint`);
+    throw new ValidationError(
+      `${String(req.endpoint)} is not a valid endpoint`,
+    );
   }
   const parsed = endpointDef.input.safeParse(
     "payload" in req ? req.payload : {},
