@@ -1,10 +1,11 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { z } from "zod/v4";
 import {
   apiClient,
   apiHandler,
   type ApiImplementation,
   endpoint,
+  httpCommunication,
   ValidationError,
 } from "./main.ts";
 
@@ -157,4 +158,33 @@ Deno.test("throws ValidationError when token missing on auth endpoint", async ()
     ValidationError,
     "Token required",
   );
+});
+
+const callerFunctionForStackTest = () => {
+  const client = apiClient(
+    () => Promise.reject(new Error("downstream boom")),
+    api,
+  );
+  return client({ endpoint: "publicEndpoint", payload: { msg: "x" } });
+};
+
+Deno.test("apiClient rejection includes endpoint name and call-site stack", async () => {
+  const err = await callerFunctionForStackTest().catch((e: unknown) => e);
+  if (!(err instanceof Error)) throw new Error("Expected Error");
+  assertStringIncludes(err.message, "apiClient[publicEndpoint]");
+  assertStringIncludes(err.message, "downstream boom");
+  assertStringIncludes(err.stack ?? "", "callerFunctionForStackTest");
+  assertStringIncludes(err.stack ?? "", "--- caused by ---");
+});
+
+const httpCallerForStackTest = () => {
+  const fetch = httpCommunication("http://127.0.0.1:1");
+  return fetch({ endpoint: "x", payload: {} });
+};
+
+Deno.test("httpCommunication rejection includes call-site stack", async () => {
+  const err = await httpCallerForStackTest().catch((e: unknown) => e);
+  if (!(err instanceof Error)) throw new Error("Expected Error");
+  assertStringIncludes(err.message, "httpCommunication(http://127.0.0.1:1)");
+  assertStringIncludes(err.stack ?? "", "httpCallerForStackTest");
 });

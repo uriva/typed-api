@@ -42,17 +42,37 @@ export type ApiImplementation<User, Def extends ApiDefinition> = {
   };
 };
 
-export const httpCommunication =
-  (serverUrl: string) => async <T, O>(params: T): Promise<O> => {
-    const response = await fetch(serverUrl, {
-      method: "POST",
-      body: JSON.stringify(params),
+const augmentWithCallSite = <T>(
+  context: string,
+  callSite: Error,
+  promise: Promise<T>,
+): Promise<T> =>
+  promise.catch((err: unknown) => {
+    const original = err instanceof Error ? err : new Error(String(err));
+    const augmented = new Error(`${context}: ${original.message}`, {
+      cause: original,
     });
-    return response.status === 200
-      ? response.json() as Promise<O>
-      : Promise.reject(
-        new Error(`HTTP ${response.status}: ${await response.text()}`),
-      );
+    augmented.stack = `${augmented.message}\n${
+      callSite.stack?.split("\n").slice(1).join("\n") ?? ""
+    }\n--- caused by ---\n${original.stack ?? original.message}`;
+    return Promise.reject(augmented);
+  });
+
+export const httpCommunication =
+  (serverUrl: string) => <T, O>(params: T): Promise<O> => {
+    const callSite = new Error();
+    return augmentWithCallSite(
+      `httpCommunication(${serverUrl})`,
+      callSite,
+      (async () => {
+        const response = await fetch(serverUrl, {
+          method: "POST",
+          body: JSON.stringify(params),
+        });
+        if (response.status === 200) return response.json() as Promise<O>;
+        throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+      })(),
+    );
   };
 
 export const apiClient = <EPs extends ApiDefinition>(
@@ -63,11 +83,14 @@ export const apiClient = <EPs extends ApiDefinition>(
   params: EPs[E] extends { authRequired: true }
     ? { endpoint: E; token: string; payload: z.infer<EPs[E]["input"]> }
     : { endpoint: E; payload: z.infer<EPs[E]["input"]> },
-): Promise<z.infer<EPs[E]["output"]>> =>
-  communicateWithServer<
-    typeof params,
-    z.infer<EPs[E]["output"]>
-  >(params);
+): Promise<z.infer<EPs[E]["output"]>> => {
+  const callSite = new Error();
+  return augmentWithCallSite(
+    `apiClient[${String(params.endpoint)}]`,
+    callSite,
+    communicateWithServer<typeof params, z.infer<EPs[E]["output"]>>(params),
+  );
+};
 
 export const apiHandler = async <
   User,
