@@ -7,6 +7,9 @@ export class ValidationError extends Error {
   }
 }
 
+export const invalidRequestMessage =
+  'Invalid request: expected an object with an "endpoint" string field, e.g. { endpoint: "<endpoint name>", payload: { ... } }';
+
 export const endpoint = <TInput, TOutput, TAuth extends boolean>(def: {
   input: TInput;
   output: TOutput;
@@ -105,7 +108,7 @@ export const apiHandler = async <
     typeof req !== "object" || req === null || !("endpoint" in req) ||
     typeof req.endpoint !== "string"
   ) {
-    throw new ValidationError("Invalid request");
+    throw new ValidationError(invalidRequestMessage);
   }
   const endpointDef = def[req.endpoint];
   if (!endpointDef) {

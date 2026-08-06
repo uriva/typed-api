@@ -6,6 +6,7 @@ import {
   type ApiImplementation,
   endpoint,
   httpCommunication,
+  invalidRequestMessage,
   ValidationError,
 } from "./main.ts";
 
@@ -113,11 +114,14 @@ Deno.test("apiClient works for authenticated and public endpoints", async () => 
 
 Deno.test("throws ValidationError for invalid request shape", async () => {
   await assertRejects(
-    async () => {
-      await apiHandler(api, implementation, "not an object");
-    },
+    () => apiHandler(api, implementation, "not an object"),
     ValidationError,
-    "Invalid request",
+    invalidRequestMessage,
+  );
+  await assertRejects(
+    () => apiHandler(api, implementation, { query: "{ __typename }" }),
+    ValidationError,
+    invalidRequestMessage,
   );
 });
 
